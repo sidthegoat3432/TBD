@@ -2,6 +2,14 @@
 
 const app = document.getElementById('app');
 
+// Ideas come from the Decido server. The screens can also be opened from a
+// static host like GitHub Pages. Then they ask the server on Render instead.
+const SERVER_ORIGIN = 'https://decido-39vg.onrender.com';
+const PAGE_HOST = window.location.hostname;
+const SAME_SERVER =
+  /^(localhost|127\.0\.0\.1)$/.test(PAGE_HOST) || PAGE_HOST.endsWith('.onrender.com') || PAGE_HOST.endsWith('.freebuff.site');
+const API_BASE = SAME_SERVER ? '' : SERVER_ORIGIN;
+
 const MAX_BATCHES = 3;
 
 const ERROR_TEXT = {
@@ -61,6 +69,7 @@ const state = {
   locked: false,
   answers: freshAnswers(),
   ideas: [],
+  freshIdeaIds: new Set(),
   loved: new Set(),
   batches: 0,
   loadingMore: false,
@@ -107,6 +116,7 @@ function resetRun() {
   state.locked = false;
   state.answers = freshAnswers();
   state.ideas = [];
+  state.freshIdeaIds = new Set();
   state.loved = new Set();
   state.batches = 0;
   state.loadingMore = false;
@@ -157,7 +167,12 @@ function render(opts = {}) {
 
   app.replaceChildren(node);
 
-  if (!opts.keepScroll) window.scrollTo(0, 0);
+  if (!opts.keepScroll) {
+    window.scrollTo(0, 0);
+  } else {
+    // Same screen, new content: do not replay the page enter animation.
+    node.classList.add('no-enter');
+  }
 
   const focusTarget = app.querySelector('[data-focus]');
   if (focusTarget) focusTarget.focus({ preventScroll: true });
@@ -250,7 +265,7 @@ function pickAndAdvance(btn, apply) {
   state.locked = true;
   apply();
   btn.classList.add('picked');
-  const wait = prefersReducedMotion() ? 0 : 170;
+  const wait = prefersReducedMotion() ? 0 : 200;
   setTimeout(() => {
     state.locked = false;
     nextQuestion();
@@ -592,7 +607,7 @@ async function fetchIdeas(token, append) {
   let res = null;
   let data = null;
   try {
-    res = await fetch('/api/ideas', {
+    res = await fetch(`${API_BASE}/api/ideas`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -628,6 +643,7 @@ async function fetchIdeas(token, append) {
 
   const fresh = data.ideas.map((idea, i) => ({ ...idea, id: `idea-${state.batches}-${Date.now()}-${i}` }));
   state.ideas.push(...fresh);
+  state.freshIdeaIds = new Set(fresh.map((idea) => idea.id));
   state.batches += 1;
   state.loadingMore = false;
   stopThinkTicker();
@@ -690,10 +706,12 @@ function viewThinking() {
 
 /* ---------- Screen 4: Ideas ---------- */
 
-function ideaCard(idea, index) {
+function ideaCard(idea, index, order) {
   const loved = state.loved.has(idea.id);
+  // Cards that were already on screen (from an earlier batch) do not animate in again.
+  const isNew = order >= 0;
   return `
-    <article class="idea-card ${loved ? 'loved' : ''}" data-id="${idea.id}" style="--i:${index}">
+    <article class="idea-card ${loved ? 'loved' : ''} ${isNew ? '' : 'no-in'}" data-id="${idea.id}" style="--i:${isNew ? order : 0}">
       <div class="idea-top">
         <span class="idea-emoji" aria-hidden="true">${esc(idea.emoji || '✨')}</span>
         <button class="love-btn" type="button" data-love="${idea.id}" aria-pressed="${loved}" aria-label="${loved ? `Remove ${esc(idea.title)} from favorites` : `Love ${esc(idea.title)}`}">♥</button>
@@ -746,7 +764,10 @@ function viewIdeas() {
       <p class="q-sub">Tap ♥ on the ones you like. Ask for more if none fit.</p>
       <div class="context-chips">${chips.map((c) => `<span class="context-chip">${c}</span>`).join('')}</div>
       <div class="idea-list" id="ideaList">
-        ${state.ideas.map((idea, i) => ideaCard(idea, i)).join('')}
+        ${(() => {
+          let n = 0;
+          return state.ideas.map((idea, i) => ideaCard(idea, i, state.freshIdeaIds.has(idea.id) ? n++ : -1)).join('');
+        })()}
       </div>
       ${state.moreError ? `<p class="more-error" role="alert">${esc(state.moreError)}</p>` : ''}
       <div class="action-bar">
@@ -869,8 +890,11 @@ function viewPick() {
       const countEl = node.querySelector(`[data-count="${id}"]`);
       if (countEl) {
         countEl.textContent = voteText(count);
-        countEl.classList.add('has', 'pop');
-        setTimeout(() => countEl.classList.remove('pop'), 320);
+        countEl.classList.add('has');
+        // Restart the pop animation on every tap, even quick ones.
+        countEl.classList.remove('pop');
+        void countEl.offsetWidth;
+        countEl.classList.add('pop');
       }
       const item = btn.closest('.pick-item');
       if (item) item.classList.add('has-votes');

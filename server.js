@@ -1132,6 +1132,16 @@ const server = http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
 
   if (pathname === '/api/ideas') {
+    // The app can also be shown from another address (for example GitHub
+    // Pages), with the server still running on its own host.
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'bad_request', message: 'Use POST.' });
     return handleIdeas(req, res);
   }

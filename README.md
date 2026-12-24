@@ -24,6 +24,10 @@ GitHub Pages cannot run Decido. Pages only shows files: it cannot run `server.js
 
 The free plan sleeps after 15 minutes with no visitors. The first visit after a quiet time can take up to a minute.
 
+### GitHub Pages
+
+The workflow in `.github/workflows/pages.yml` publishes the `public/` screens to GitHub Pages on each push to `main`. Set **Settings → Pages → Source** to **GitHub Actions** once. The page asks the Render server (`https://decido-39vg.onrender.com`) for ideas, so keep the Render service running. Without Render, the screens still show but ideas will not load.
+
 ## AI provider: Baseten with OpenAI GPT-OSS-120B (default)
 
 1. Go to https://app.baseten.co/settings/api_keys and create an API key.

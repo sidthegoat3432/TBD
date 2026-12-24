@@ -137,6 +137,10 @@ body {
   animation: screenIn 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
 }
 
+.screen.no-enter {
+  animation: none;
+}
+
 @keyframes screenIn {
   from {
     opacity: 0;
@@ -735,7 +739,7 @@ body {
   translate: 3px 3px;
   rotate: 0deg;
   box-shadow: 1px 1px 0 var(--ink);
-  animation: pickBounce 0.32s cubic-bezier(0.3, 1.6, 0.5, 1);
+  animation: pickBounce 0.24s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
 .num-btn.picked .num,
@@ -834,7 +838,7 @@ body {
   translate: 3px 3px;
   rotate: 0deg;
   box-shadow: 1px 1px 0 var(--ink);
-  animation: pickBounce 0.32s cubic-bezier(0.3, 1.6, 0.5, 1);
+  animation: pickBounce 0.24s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
 .option-btn.picked::after {
@@ -904,6 +908,7 @@ body {
   translate: 3px 3px;
   rotate: 0deg;
   box-shadow: 1px 1px 0 var(--ink);
+  animation: pickBounce 0.24s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
 .cat-wide {
@@ -1266,6 +1271,11 @@ body {
 .idea-card.loved {
   background: #fff0d4;
   box-shadow: 6px 6px 0 var(--berry);
+}
+
+/* Cards that were already on screen do not animate in again. */
+.idea-card.no-in {
+  animation: none;
 }
 
 .idea-top {
