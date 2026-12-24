@@ -1,0 +1,14 @@
+{
+  "name": "decido",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Decido - a group decider for people aged 13-21. Answer a few questions and get fresh AI ideas.",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --env-file-if-exists=.env --watch server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
