@@ -13,6 +13,17 @@ npm start
 
 Open http://localhost:3000. No install step is needed: the server uses only built-in Node modules.
 
+## Put it online (Render)
+
+GitHub Pages cannot run Decido. Pages only shows files: it cannot run `server.js`, and it cannot keep your keys off the page. Use a host that runs Node. The repo has a `render.yaml` file that sets Render up for you.
+
+1. Sign in at https://render.com with your GitHub account.
+2. Open https://render.com/deploy?repo=https://github.com/sidthegoat3432/TBD and pick the `main` branch.
+3. When Render asks, paste your keys for `BASETEN_API_KEY` and `GOOGLE_MAPS_API_KEY`. Never put keys in the repo.
+4. Deploy. Render gives you a public https link to share.
+
+The free plan sleeps after 15 minutes with no visitors. The first visit after a quiet time can take up to a minute.
+
 ## AI provider: Baseten with OpenAI GPT-OSS-120B (default)
 
 1. Go to https://app.baseten.co/settings/api_keys and create an API key.

@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: decido
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: BASETEN_API_KEY
+        sync: false
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
