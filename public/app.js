@@ -930,7 +930,10 @@ function viewPick() {
 
 function viewWinner() {
   const idea = state.ideas.find((i) => i.id === state.winnerId) || state.ideas[0];
-  const colors = ['#FF7A1A', '#FFB31F', '#D9430A', '#0F8A7E', '#FFD25A', '#D6285A', '#FFF7E8'];
+  const css = getComputedStyle(document.documentElement);
+  const colors = ['--tangerine', '--amber', '--orange', '--teal', '--berry', '--gold', '--on-strong']
+    .map((name) => css.getPropertyValue(name).trim())
+    .filter(Boolean);
   const confetti = Array.from({ length: 26 }, (_, i) => {
     const x = (i * 37 + 11) % 100;
     const size = 8 + (i % 4) * 3;

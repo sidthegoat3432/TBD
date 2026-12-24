@@ -10,6 +10,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    // Pick 1 of 8 color themes at random on each visit. Keep in sync with styles.css.
+    (function () {
+      var themes = [
+        { id: 'tangerine', color: '#ffd9a0' },
+        { id: 'cherry', color: '#ffd0c4' },
+        { id: 'ocean', color: '#cfe3ff' },
+        { id: 'grape', color: '#e2d4ff' },
+        { id: 'lime', color: '#d7f0b8' },
+        { id: 'bubblegum', color: '#ffd4e6' },
+        { id: 'sunshine', color: '#ffefb0' },
+        { id: 'mint', color: '#c4efe6' }
+      ];
+      var pick = themes[Math.floor(Math.random() * themes.length)];
+      document.documentElement.setAttribute('data-theme', pick.id);
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', pick.color);
+    })();
+  </script>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
 </head>
