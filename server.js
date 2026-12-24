@@ -189,7 +189,7 @@ function parseBomWeekend(html) {
     if (seen.has(key)) continue;
     seen.add(key);
     films.push(title);
-    if (films.length >= 10) break;
+    if (films.length >= 60) break;
   }
   return films;
 }
@@ -203,26 +203,33 @@ async function wikiJson(url, ms = 5000) {
   return r.json();
 }
 
-// Short Wikipedia description for a film title. Search first when the plain
-// title is a disambiguation page (for example, "Hexed" or "Ebenezer").
-async function wikiFilmExtract(title) {
-  try {
-    const j = await wikiJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
-    if (j && j.type === 'standard' && j.extract) return j.extract;
-  } catch {
-    // Try the search route below.
-  }
-  try {
-    const j = await wikiJson(
-      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(`${title} film`)}&format=json&srlimit=1`,
-    );
-    const hit = j?.query?.search?.[0]?.title;
-    if (!hit) return '';
-    const s = await wikiJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit)}`);
-    return s && s.type === 'standard' && s.extract ? s.extract : '';
-  } catch {
-    return '';
-  }
+// The genre labels the app offers, with the words Wikipedia uses for them.
+// Only the first sentence of an article is checked, where the genre is stated.
+const GENRE_WORDS = [
+  ['Action & adventure', /\b(action|adventure|superhero|superheroes|espionage|spy|martial arts|heist|western|swashbuckler|kaiju|disaster)\b/i],
+  ['Comedy', /\b(comedy|comedic|slapstick|satire|satirical|spoof|parody|farce|tragicomedy|tragicomic|romcom)\b/i],
+  ['Horror & thriller', /\b(horror|slasher|thriller|suspense|gothic|mystery|zombie|vampire|ghost|haunting|found footage|monster)\b/i],
+  ['Romance & drama', /\b(romance|romantic|drama|dramatic|melodrama|coming-of-age|tragedy|tragicomedy|tragicomic)\b/i],
+  ['Sci-fi & fantasy', /\b(science fiction|sci-fi|sci fi|space opera|fantasy|fairy tale|mythological|dystopian|post-apocalyptic|time travel|cyberpunk)\b/i],
+  ['Animation & family', /\b(animated|animation|family|children's|kids|stop-motion)\b/i],
+  ['True story & documentary', /\b(documentary|biographical|biopic|true story|non-fiction|concert film)\b/i],
+];
+
+function firstSentence(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  const m = t.match(/^.*?[.!?](?=\s|$)/);
+  return m ? m[0].trim() : t;
+}
+
+// A Wikipedia page counts only when its first sentence says it is a film.
+// This drops pages about other things with the same name (for example "Ink").
+function isFilmExtract(extract) {
+  return /\b(film|movie|documentary|feature)\b/i.test(firstSentence(extract));
+}
+
+function filmGenres(extract) {
+  const first = firstSentence(extract);
+  return GENRE_WORDS.filter(([, re]) => re.test(first)).map(([label]) => label);
 }
 
 // Keep the first sentences of an extract, up to 240 characters.
@@ -237,11 +244,74 @@ function shortenExtract(extract) {
   return (out || text.slice(0, 240)).trim();
 }
 
-// Cached list of films in cinemas now: [{ title, blurb }, ...]
+// Read Wikipedia intros for many titles at once. One API call takes up to 45
+// titles, so the whole box office chart needs only two or three calls. The
+// calls are spaced out because Wikipedia blocks fast bursts of requests.
+async function wikiExtracts(titles) {
+  const out = new Map();
+  for (let i = 0; i < titles.length; i += 45) {
+    const chunk = titles.slice(i, i + 45);
+    const url = `https://en.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=extracts|pageprops&exintro=1&explaintext=1&ppprop=disambiguation&titles=${encodeURIComponent(chunk.join('|'))}`;
+    let j = await wikiJson(url).catch(() => null);
+    if (!j) {
+      await new Promise((r) => setTimeout(r, 1500));
+      j = await wikiJson(url).catch(() => null);
+    }
+    if (j) {
+      const pages = new Map();
+      for (const p of Object.values(j.query?.pages || {})) {
+        if (p.extract && p.missing === undefined && !('disambiguation' in (p.pageprops || {}))) {
+          pages.set(p.title.toLowerCase(), p.extract);
+        }
+      }
+      const fix = new Map();
+      for (const x of j.query?.normalized || []) fix.set(x.from.toLowerCase(), x.to.toLowerCase());
+      for (const x of j.query?.redirects || []) fix.set(x.from.toLowerCase(), x.to.toLowerCase());
+      for (const q of chunk) {
+        const key = q.toLowerCase();
+        const a = fix.get(key) || key;
+        const e = pages.get(fix.get(a) || a) || pages.get(key);
+        if (e) out.set(key, e);
+      }
+    }
+    if (i + 45 < titles.length) await new Promise((r) => setTimeout(r, 300));
+  }
+  return out;
+}
+
+// Film intros for the chart titles, keyed by lowercased chart title. Film pages
+// often carry a year in the title (for example "Hexed (2026 film)"), so one
+// more grouped call tries those forms for the titles that found nothing.
+async function loadFilmExtracts(titles) {
+  const out = await wikiExtracts(titles);
+  const missing = titles.filter((t) => !isFilmExtract(out.get(t.toLowerCase()) || ''));
+  if (!missing.length) return out;
+
+  const year = new Date().getFullYear();
+  const suffixes = [` (${year} film)`, ' (film)', ` (${year - 1} film)`];
+  const variants = [];
+  for (const t of missing) for (const s of suffixes) variants.push(t + s);
+  const more = await wikiExtracts(variants);
+  for (const t of missing) {
+    for (const s of suffixes) {
+      const e = more.get((t + s).toLowerCase());
+      if (isFilmExtract(e || '')) {
+        out.set(t.toLowerCase(), e);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+// Cached list of films in cinemas now: [{ title, blurb, genres }, ...].
+// The whole weekend chart is read, not only the top 10, so a film that fits
+// the group's genres can still be found when it sits lower on the chart.
 async function getNowPlaying() {
   const now = Date.now();
   if (movieCache.films.length && now - movieCache.at < MOVIE_TTL) return movieCache;
 
+  // Current weekend chart first, then last weekend (the chart can be empty early Friday).
   const tries = await Promise.all(
     [0, 1].map(async (weeksBack) => {
       const key = weekendKey(weeksBack);
@@ -265,15 +335,20 @@ async function getNowPlaying() {
     return { at: 0, weekend: '', films: [] };
   }
 
-  const jobs = found.films.map(async (title) => {
-    const extract = await wikiFilmExtract(title).catch(() => '');
-    return { title, blurb: extract ? shortenExtract(extract) : '' };
-  });
   const timed = await Promise.race([
-    Promise.all(jobs),
-    new Promise((resolve) => setTimeout(() => resolve(null), 8000)),
+    loadFilmExtracts(found.films).catch(() => null),
+    new Promise((resolve) => setTimeout(() => resolve(null), 12000)),
   ]);
-  const films = timed || found.films.map((title) => ({ title, blurb: '' }));
+  const films = [];
+  found.films.forEach((title, i) => {
+    const extract = timed?.get(title.toLowerCase()) || '';
+    if (isFilmExtract(extract)) {
+      films.push({ title, blurb: shortenExtract(extract), genres: filmGenres(extract) });
+    } else if (i < 10) {
+      // Keep the top 10 films even without a description, as before.
+      films.push({ title, blurb: '', genres: [] });
+    }
+  });
 
   movieCache = { at: now, weekend: found.key, films };
   return movieCache;
@@ -357,6 +432,31 @@ function movieMode(answers) {
     genres: answerOf(answers, /genre/i),
     cinemaAllowed: where !== 'At home' && !CHEAP_TICKET.test(budgetFromAnswers(answers)),
   };
+}
+
+// The films to show the model for cinema ideas. Without a genre pick this is
+// the top 10 of the chart, as before. With genres, films from the whole chart
+// that fit the genres come first (best fit first, marked with `match`), then
+// the rest of the top 10 as a fallback. Up to 12 films in total.
+function cinemaFilmsFor(films, genresText) {
+  const wants = (genresText || '').split(',').map((g) => g.trim()).filter((g) => GENRE_WORDS.some(([label]) => label === g));
+  if (!wants.length) return films.slice(0, 10);
+
+  const scored = films.map((f, order) => {
+    const match = f.genres.filter((g) => wants.includes(g));
+    return { film: { ...f, match }, hits: match.length, order };
+  });
+  const picks = scored
+    .filter((x) => x.hits > 0)
+    .sort((a, b) => b.hits - a.hits || a.order - b.order)
+    .slice(0, 12)
+    .map((x) => x.film);
+  for (const x of scored) {
+    if (picks.length >= 12) break;
+    if (x.hits > 0 || x.order >= 10) continue;
+    picks.push(x.film);
+  }
+  return picks;
 }
 
 // Turn the answers into one Google Text Search request. Returns null when the
@@ -689,6 +789,8 @@ function buildPrompt({ topic, category, groupSize, groupBucket, location, answer
   const cinemaIdeas = wantCinema ? (wantHome ? Math.ceil(count / 2) : count) : 0;
   const homeIdeas = count - cinemaIdeas;
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const cinemaFilms = movieFilms && cinemaIdeas > 0 ? cinemaFilmsFor(movieFilms, movie.genres) : [];
+  const hasGenreMatch = cinemaFilms.some((f) => f.match?.length);
 
   const movieRules = !isMovie
     ? []
@@ -696,7 +798,12 @@ function buildPrompt({ topic, category, groupSize, groupBucket, location, answer
         `- MOVIE NIGHT: give ${plural(cinemaIdeas, 'cinema idea')} and ${plural(homeIdeas, 'at-home idea')}.`,
         '- Each idea is about ONE real film. Use the film name, exactly as written, as the title. Never invent a film title.',
         '- Write the pitch in your own simple, fun words: what kind of film it is and why it fits the mood, the time, and the genres. No spoilers, and do not list cast, directors, or studios.',
-        ...(movie.genres ? [`- Genres the group picked: ${movie.genres}. Pick films that fit. If no film fits, pick the closest and say in the pitch that it is a close match.`] : []),
+        ...(movie.genres
+          ? [
+              `- Genres the group picked: ${movie.genres}.${hasGenreMatch ? ' In the FILMS IN CINEMAS NOW list, films marked MATCH fit these genres.' : ''} Pick films that fit. If no film fits, pick the closest and say in the pitch that it is a close match.`,
+              ...(hasGenreMatch ? ['- For cinema ideas, pick the films marked MATCH first. Use other films from the list only when there are not enough MATCH films.'] : []),
+            ]
+          : []),
         ...(cinemaIdeas > 0
           ? [
               '- CINEMA IDEAS: pick films from the FILMS IN CINEMAS NOW list below only, a different film for each idea. Use only the short description in that list; do not guess the plot.',
@@ -738,10 +845,12 @@ function buildPrompt({ topic, category, groupSize, groupBucket, location, answer
 
   const answerLines = answers.map((a) => `- ${a.question}: ${a.answer}`).join('\n');
   const repeat = previousTitles.length ? previousTitles.map((t) => `- ${t}`).join('\n') : '- (none yet)';
-  const filmLines = movieFilms && cinemaIdeas > 0
+  const filmLines = cinemaFilms.length
     ? [
-        'FILMS IN CINEMAS NOW (live box office chart for this weekend). Pick the cinema ideas from this list only:',
-        ...movieFilms.map((f) => `- ${f.title}${f.blurb ? `: ${f.blurb}` : ''}`),
+        hasGenreMatch
+          ? "FILMS IN CINEMAS NOW (live box office chart for this weekend, sorted for the group's genres). Films marked MATCH fit the genres they picked. Pick the cinema ideas from this list only, MATCH films first:"
+          : 'FILMS IN CINEMAS NOW (live box office chart for this weekend). Pick the cinema ideas from this list only:',
+        ...cinemaFilms.map((f) => `- ${f.title}${f.match?.length ? ` [MATCH: ${f.match.join(', ')}]` : ''}${f.blurb ? `: ${f.blurb}` : ''}`),
       ]
     : [];
   const placeLines = realPlaces

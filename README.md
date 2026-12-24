@@ -50,7 +50,7 @@ The key stays on the server and never reaches the browser.
 
 Every idea is one real film, and the film name is the idea title.
 
-- **Cinema ideas** come from the live weekend box office chart (Box Office Mojo) with a short Wikipedia description for each title. The model picks from that list only. The first step names a real cinema near the city from Google Maps (when a city was given), or says to check showtimes at a local cinema. The list is cached for 6 hours in server memory.
+- **Cinema ideas** come from the live weekend box office chart (Box Office Mojo), with a short Wikipedia description and genre words for each film. The server reads the whole chart (about 40 to 50 films), not only the top 10. When the group picks genres, films that fit come first in the list the model sees and are marked MATCH, so the picks match the genres and are not just the biggest films. The model picks from that list only. If no film fits the genres, it picks the closest and says so in the pitch. The first step names a real cinema near the city from Google Maps (when a city was given), or says to check showtimes at a local cinema. The list is cached for 6 hours in server memory.
 - **At-home ideas** are real, well-known films the model chooses to fit the genres and mood. The first step says to search for the film on streaming services or at the library and check where it is free or cheap to watch. If a film is rated R or 18+, the pitch says to check with a parent first.
 - **Where to watch** sets the mix: all cinema, all at home, or half and half for "Either".
 - **Budget:** a cinema ticket costs about $15. With "Free only" or "Under $10", all ideas are at home.
