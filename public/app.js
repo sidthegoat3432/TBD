@@ -1023,6 +1023,25 @@ window.addEventListener('resize', () => {
   if (next !== state.device) setDevice(next, false);
 });
 
+/* ---------- Startup intro ---------- */
+
+function removeIntro() {
+  const intro = document.getElementById('intro');
+  if (intro) intro.remove();
+}
+
+function playIntro() {
+  const intro = document.getElementById('intro');
+  if (!intro) return;
+  intro.addEventListener('animationend', (event) => {
+    if (event.target === intro && event.animationName === 'introOut') removeIntro();
+  });
+  // Safety net: never let the intro stay on screen.
+  window.setTimeout(removeIntro, 4500);
+}
+
+playIntro();
+
 /* ---------- Go ---------- */
 
 render();

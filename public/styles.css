@@ -2353,3 +2353,242 @@ html[data-device='laptop'] .error-panel {
 /* ---------- Reduced motion ---------- */
 
 /* Animations stay on for every visitor, even when the device has Reduce Motion turned on. */
+
+/* ---------- Startup intro (plays on every page load) ---------- */
+
+html:has(.intro),
+body:has(.intro) {
+  overflow: hidden;
+}
+
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background-color: var(--bg-mid);
+  background-image:
+    radial-gradient(var(--dot) 1.7px, transparent 2px),
+    linear-gradient(180deg, var(--bg-light) 0%, var(--bg-deep) 46%, var(--bg-light) 100%);
+  animation: introOut 0.6s cubic-bezier(0.7, 0, 0.3, 1) 2.9s forwards;
+}
+
+.intro-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220vmax;
+  height: 220vmax;
+  margin: -110vmax 0 0 -110vmax;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--cream) 60%, transparent) 0deg 9deg, transparent 9deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 38%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 38%, transparent 70%);
+  animation: introRays 11s linear infinite;
+}
+
+@keyframes introRays {
+  0% {
+    transform: scale(0.2) rotate(0deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  28% {
+    transform: scale(1) rotate(100deg);
+  }
+  100% {
+    transform: scale(1) rotate(360deg);
+    opacity: 1;
+  }
+}
+
+.intro-core {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  padding: 0 16px;
+}
+
+.intro-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(4rem, 24vw, 7.5rem);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--tangerine);
+  -webkit-text-stroke: 4px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 6px 6px 0 var(--ink);
+  rotate: -3deg;
+  animation: introSway 2s ease-in-out 0.9s both;
+}
+
+.intro-title span {
+  display: inline-block;
+  opacity: 0;
+  animation:
+    introLetter 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both,
+    introWave 0.85s ease-in-out both;
+  animation-delay:
+    calc(0.2s + var(--i) * 0.09s),
+    calc(1.15s + var(--i) * 0.09s);
+}
+
+.intro-title span:nth-child(1) { --i: 0; --rot: -18deg; }
+.intro-title span:nth-child(2) { --i: 1; --rot: 9deg; }
+.intro-title span:nth-child(3) { --i: 2; --rot: -7deg; }
+.intro-title span:nth-child(4) { --i: 3; --rot: 12deg; }
+.intro-title span:nth-child(5) { --i: 4; --rot: -9deg; }
+.intro-title span:nth-child(6) { --i: 5; --rot: 14deg; }
+
+@keyframes introLetter {
+  0% {
+    opacity: 0;
+    transform: translateY(70px) scale(0.2) rotate(var(--rot, 0deg));
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-14px) scale(1.2) rotate(var(--rot, 0deg));
+  }
+  78% {
+    transform: translateY(4px) scale(0.94) rotate(var(--rot, 0deg));
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(var(--rot, 0deg));
+  }
+}
+
+@keyframes introWave {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  45% {
+    translate: 0 -16px;
+  }
+}
+
+@keyframes introSway {
+  0%,
+  100% {
+    rotate: -3deg;
+  }
+  50% {
+    rotate: 2.5deg;
+  }
+}
+
+.intro-tag {
+  margin: 20px 0 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.15rem, 5vw, 1.6rem);
+  color: var(--ink);
+  opacity: 0;
+  animation: introTag 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.25) 1.4s both;
+}
+
+.intro-tag span {
+  display: inline-block;
+  color: var(--orange);
+  animation: spinSlow 2.6s linear infinite;
+}
+
+@keyframes introTag {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.intro-dots {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 18px;
+  opacity: 0;
+  animation: introTag 0.5s ease 1.75s both;
+}
+
+.intro-dots span {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2.5px solid var(--ink);
+  background: var(--orange);
+  box-shadow: 2px 2px 0 var(--ink);
+  animation: dotBounce 0.7s ease-in-out infinite;
+}
+
+.intro-dots span:nth-child(2) {
+  background: var(--amber);
+  animation-delay: 0.12s;
+}
+
+.intro-dots span:nth-child(3) {
+  background: var(--teal);
+  animation-delay: 0.24s;
+}
+
+.intro-emoji {
+  position: absolute;
+  z-index: 1;
+  font-size: clamp(2rem, 10vw, 3.6rem);
+  opacity: 0;
+  filter: drop-shadow(3px 4px 0 color-mix(in srgb, var(--ink) 30%, transparent));
+  animation:
+    introEmojiIn 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both,
+    introEmojiFloat 2.2s ease-in-out infinite;
+  animation-delay:
+    calc(0.55s + var(--i) * 0.11s),
+    calc(0.55s + var(--i) * 0.11s);
+}
+
+@keyframes introEmojiIn {
+  0% {
+    opacity: 0;
+    transform: scale(0) rotate(-50deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(var(--tilt, 0deg));
+  }
+}
+
+@keyframes introEmojiFloat {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -14px;
+  }
+}
+
+.intro-emoji.e1 { --i: 0; --tilt: -12deg; top: 8%; left: 8%; }
+.intro-emoji.e2 { --i: 1; --tilt: 10deg; top: 10%; right: 8%; }
+.intro-emoji.e3 { --i: 2; --tilt: -8deg; top: 26%; left: 5%; }
+.intro-emoji.e4 { --i: 3; --tilt: 12deg; top: 25%; right: 5%; }
+.intro-emoji.e5 { --i: 4; --tilt: -10deg; bottom: 12%; left: 9%; }
+.intro-emoji.e6 { --i: 5; --tilt: 9deg; bottom: 15%; right: 9%; }
+.intro-emoji.e7 { --i: 6; --tilt: -6deg; top: 40%; left: 15%; font-size: clamp(1.4rem, 6vw, 2.2rem); }
+.intro-emoji.e8 { --i: 7; --tilt: 8deg; bottom: 33%; right: 14%; font-size: clamp(1.4rem, 6vw, 2.2rem); }
+
+@keyframes introOut {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-110%);
+  }
+}
