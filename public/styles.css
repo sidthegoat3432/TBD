@@ -1126,6 +1126,48 @@ body {
   color: var(--ink);
 }
 
+/* Food cuisine: a compact 2-column grid, plus a box for "Other" */
+
+.options-compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.options-compact .option-btn {
+  padding: 13px 12px;
+  font-size: 0.98rem;
+  justify-content: center;
+  text-align: center;
+  border-radius: 18px;
+  box-shadow: 3px 3px 0 var(--amber);
+}
+
+.options-compact .option-btn:nth-child(even) {
+  box-shadow: 3px 3px 0 var(--tangerine);
+}
+
+.options-compact .option-btn::after {
+  display: none;
+}
+
+.options-compact .option-btn.picked {
+  background: var(--gold);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.cuisine-other {
+  margin-top: 16px;
+  animation: noticeIn 0.3s ease both;
+}
+
+.cuisine-other .text-answer {
+  width: 100%;
+}
+
+.cuisine-other .btn-row {
+  margin-top: 12px;
+}
+
 /* Categories */
 
 .cat-grid {

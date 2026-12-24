@@ -48,6 +48,14 @@ const QUESTIONS = [
   { id: 'time', type: 'choice', title: 'How much time do you have?', sub: 'Pick the closest one.', options: ['Under 1 hour', '1–2 hours', 'Half a day', 'All day', 'No limit'] },
   { id: 'budget', type: 'choice', title: 'What is the budget per person?', sub: 'Pick one. “Free only” means zero cost.', options: ['Free only', 'Under $10', '$10–$25', '$25–$50', '$50+', 'Not sure'] },
   { id: 'mood', type: 'choice', title: 'What is the mood?', sub: 'Pick the vibe that fits best.', options: ['Chill & cozy', 'Active & outside', 'Creative', 'Funny & loud', 'Something new', 'Surprise us'] },
+  {
+    id: 'foodCuisine',
+    foodOnly: true,
+    type: 'cuisine',
+    title: 'What kind of food sounds good?',
+    sub: 'Pick a cuisine. Choose “Anything” for all kinds, or “Other” to type your own.',
+    options: ['Anything', 'Italian', 'Mexican', 'Chinese', 'Japanese & sushi', 'Indian', 'Thai', 'Korean', 'Vietnamese', 'Middle Eastern', 'Mediterranean & Greek', 'American & burgers', 'Pizza', 'Fried chicken', 'Caribbean', 'African', 'Other'],
+  },
   { id: 'movieWhere', movieOnly: true, type: 'choice', title: 'Where do you want to watch?', sub: 'Pick one. “Either” gives a mix of cinema and at-home ideas.', options: ['At the cinema', 'At home', 'Either'] },
   {
     id: 'movieGenres',
@@ -86,7 +94,7 @@ const state = {
 let thinkTimer = null;
 
 function freshAnswers() {
-  return { people: null, category: null, customTopic: '', location: '', when: null, time: null, budget: null, mood: null, movieWhere: '', movieGenres: [], avoid: '' };
+  return { people: null, category: null, customTopic: '', location: '', when: null, time: null, budget: null, mood: null, foodCuisine: '', movieWhere: '', movieGenres: [], avoid: '' };
 }
 
 /* ---------- Helpers ---------- */
@@ -220,9 +228,14 @@ function viewStart() {
 
 /* ---------- Questions (screens 2+) ---------- */
 
-// Movie night adds two questions (where to watch, genres) after the mood.
+// Food adds a cuisine question after the mood. Movie night adds two questions
+// (where to watch, genres) after the mood.
 function activeQuestions() {
-  return QUESTIONS.filter((q) => !q.movieOnly || state.answers.category === 'movie');
+  return QUESTIONS.filter((q) => {
+    if (q.movieOnly) return state.answers.category === 'movie';
+    if (q.foodOnly) return state.answers.category === 'food';
+    return true;
+  });
 }
 
 function viewQuestion() {
@@ -254,6 +267,7 @@ function viewQuestion() {
   else if (q.type === 'location') fillLocation(body, q);
   else if (q.type === 'choice') fillChoice(body, q);
   else if (q.type === 'multi') fillMulti(body, q);
+  else if (q.type === 'cuisine') fillCuisine(body, q);
   else fillText(body, q);
 
   return node;
@@ -440,6 +454,65 @@ function fillChoice(body, q) {
   });
 }
 
+// Food cuisine: tap one to move on. "Other" opens a box to type a cuisine.
+function fillCuisine(body, q) {
+  const cur = state.answers.foodCuisine || '';
+  const presets = q.options.filter((o) => o !== 'Other');
+  const isOther = Boolean(cur) && !presets.includes(cur);
+  body.innerHTML = `
+    <div class="options options-compact" role="group" aria-label="${esc(q.title)}">
+      ${q.options
+        .map((o) => `<button type="button" class="option-btn ${cur === o || (o === 'Other' && isOther) ? 'picked' : ''}" data-value="${esc(o)}" aria-pressed="${cur === o || (o === 'Other' && isOther)}">${esc(o)}</button>`)
+        .join('')}
+    </div>
+    <div class="cuisine-other" id="cuisineOther" ${isOther ? '' : 'hidden'}>
+      <label class="sr-only" for="cuisineInput">Type the cuisine</label>
+      <input id="cuisineInput" class="text-answer text-answer-line" type="text" maxlength="40" autocomplete="off" placeholder="Type a cuisine, e.g. Ethiopian or Peruvian" value="${esc(isOther ? cur : '')}">
+      <div class="btn-row">
+        <button class="btn btn-primary btn-block" id="cuisineNext" type="button" ${isOther ? '' : 'disabled'}>Continue →</button>
+      </div>
+    </div>`;
+
+  const otherWrap = body.querySelector('#cuisineOther');
+  const input = body.querySelector('#cuisineInput');
+  const next = body.querySelector('#cuisineNext');
+
+  const saveOther = () => {
+    const v = input.value.trim().slice(0, 40);
+    if (!v) return;
+    state.answers.foodCuisine = v;
+    nextQuestion();
+  };
+
+  body.querySelectorAll('.option-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (state.locked) return;
+      if (btn.dataset.value === 'Other') {
+        body.querySelectorAll('.option-btn').forEach((b) => b.classList.remove('picked'));
+        btn.classList.add('picked');
+        otherWrap.hidden = false;
+        input.focus();
+        return;
+      }
+      body.querySelectorAll('.option-btn').forEach((b) => b.classList.remove('picked'));
+      pickAndAdvance(btn, () => {
+        state.answers.foodCuisine = btn.dataset.value;
+      });
+    });
+  });
+
+  input.addEventListener('input', () => {
+    next.disabled = input.value.trim().length === 0;
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      saveOther();
+    }
+  });
+  next.addEventListener('click', saveOther);
+}
+
 // Movie genres: tap to toggle, up to q.max picks, then Continue.
 function fillMulti(body, q) {
   let chosen = Array.isArray(state.answers[q.id]) ? [...state.answers[q.id]] : [];
@@ -577,6 +650,9 @@ function buildPayload() {
     { question: 'Budget per person', answer: a.budget || 'Not sure' },
     { question: 'Mood', answer: a.mood || 'Surprise us' },
   ];
+  if (a.category === 'food') {
+    answers.push({ question: 'Cuisine', answer: a.foodCuisine || 'Anything' });
+  }
   if (a.category === 'movie') {
     answers.push({ question: 'Where to watch', answer: a.movieWhere || 'Either' });
     answers.push({ question: 'Genres', answer: a.movieGenres && a.movieGenres.length ? a.movieGenres.join(', ') : 'Surprise us' });

@@ -478,7 +478,11 @@ function buildPlacesPlan({ category, topic, location, answers }) {
   if (kind === 'food') {
     if (/free/i.test(budget)) return null; // no free restaurants: the model gives home ideas
     const cheap = /under \$?10/i.test(budget);
-    const words = MOOD_QUERIES.food[mood] || MOOD_QUERIES.food[''];
+    const cuisine = answerOf(answers, /cuisine/i);
+    const wantsCuisine = cuisine && !/^(anything|any|surprise us|no preference)$/i.test(cuisine);
+    // A picked cuisine leads the search ("pizza restaurant in ..."). With
+    // "Anything", fall back to the mood words.
+    const words = wantsCuisine ? `${cuisine.replace(/\s*&\s*/g, ' ')} restaurant` : MOOD_QUERIES.food[mood] || MOOD_QUERIES.food[''];
     return {
       textQuery: `${cheap ? 'cheap ' : ''}${words} in ${location}`,
       includedType: 'restaurant',
@@ -594,7 +598,7 @@ const PLANNER_SYSTEM = [
   'Reply with JSON only. No text before or after the JSON. No markdown or code fences.',
   'Use this exact shape: {"usePlaces":true,"searchWords":"...","openNow":false,"priceLevels":[],"minRating":4}',
   'Rules:',
-  '- searchWords: 2 to 5 simple words for the kind of place, like "cozy cafe", "cheap pizza", "bowling alley", "quiet park", "art workshop". Use the topic, the mood, the budget, and the things to avoid. Do not write the city in searchWords.',
+  '- searchWords: 2 to 5 simple words for the kind of place, like "cozy cafe", "cheap pizza", "bowling alley", "quiet park", "art workshop". Use the topic, the mood, the budget, the cuisine (when a cuisine is picked, put it in searchWords, like "italian restaurant" or "thai food"), and the things to avoid. Do not write the city in searchWords.',
   '- openNow: true only when the group plans to go today or tonight.',
   '- priceLevels: for food places only. "Under $10" -> ["PRICE_LEVEL_INEXPENSIVE"]. "$10–$25" -> ["PRICE_LEVEL_INEXPENSIVE","PRICE_LEVEL_MODERATE"]. "$25–$50" -> ["PRICE_LEVEL_MODERATE","PRICE_LEVEL_EXPENSIVE"]. "$50+" -> ["PRICE_LEVEL_MODERATE","PRICE_LEVEL_EXPENSIVE","PRICE_LEVEL_VERY_EXPENSIVE"]. Not sure, or not food -> [].',
   '- minRating: 4 for most searches. 4.5 when the group wants something new or a surprise. Use steps of 0.5 only, or null.',
@@ -823,6 +827,21 @@ function buildPrompt({ topic, category, groupSize, groupBucket, location, answer
         '- If every film on the cinema list is already in NEVER REPEAT, use an at-home film idea instead. Do not repeat a film.',
       ];
 
+  // Food: the cuisine answer decides what every idea should be. "Anything"
+  // means a mix of different cuisines.
+  const isFood = !isMovie && placeKind(category, topic) === 'food';
+  const cuisine = answerOf(answers, /cuisine/i);
+  const cuisinePick = cuisine && !/^(anything|any|surprise us|no preference)$/i.test(cuisine) ? cuisine : '';
+  const foodRules = !isFood
+    ? []
+    : cuisinePick
+      ? [
+          `- FOOD: the group picked this cuisine: ${cuisinePick}. Every idea must be food from this cuisine. A real-place idea must serve this cuisine. If no place on the REAL PLACES list fits it, give an idea that does not name a place but still fits the cuisine.`,
+        ]
+      : [
+          '- FOOD: the group has no cuisine in mind ("Anything"), so mix different cuisines across the ideas. Do not use the same cuisine twice.',
+        ];
+
   const system = [
     'You are the idea engine inside Decido, a friendly group decision helper for people aged 13 to 21.',
     "You get a group's answers and invent fresh, specific ideas that fit them. Do not ask questions back.",
@@ -836,6 +855,7 @@ function buildPrompt({ topic, category, groupSize, groupBucket, location, answer
     '- Make ideas concrete and specific, not generic. "Host a 3-round paper-plane contest in the park" is better than "Do something fun".',
     ...locationRules,
     ...movieRules,
+    ...foodRules,
     '- "why" has exactly two short reasons that connect to the answers, like "Fits your free budget" or "Works for a big group".',
     '- "firstStep" is one small action the group can do right now to start, with no planning needed.',
     '- Avoid every title in the NEVER REPEAT list and anything too close to them.',
